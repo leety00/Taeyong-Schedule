@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 할 일·총무 수첩</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #111111;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    font-size: 20px;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 32px;
+  }
+  .app-title {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 4px 0 16px;
+    text-align: center;
+  }
+  /* 맨 위 전환 버튼 */
+  .tabs {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .tab {
+    flex: 1;
+    min-height: 60px;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: inherit;
+    border: 3px solid #1a4d8f;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #1a4d8f;
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    background: #1a4d8f;
+    color: #ffffff;
+  }
+  .tab:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  /* 화면 */
+  .screen h2 {
+    font-size: 28px;
+    margin: 0 0 8px;
+  }
+  .date {
+    font-size: 22px;
+    font-weight: 600;
+    color: #333333;
+    margin: 0 0 16px;
+  }
+  .empty {
+    font-size: 20px;
+    color: #333333;
+    padding: 24px 16px;
+    border: 2px dashed #888888;
+    border-radius: 12px;
+    text-align: center;
+  }
+  [hidden] { display: none !important; }
+  /* 할 일 넣기 */
+  .input-label {
+    display: block;
+    font-size: 18px;
+    color: #222222;
+    margin-bottom: 8px;
+  }
+  .todo-input {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 12px 14px;
+    font-size: 20px;
+    font-family: inherit;
+    color: #111111;
+    background: #ffffff;
+    border: 2px solid #555555;
+    border-radius: 12px;
+  }
+  .todo-input:focus { outline: 4px solid #f0a500; outline-offset: 1px; border-color: #1a4d8f; }
+  .save-btn {
+    display: block;
+    width: 100%;
+    min-height: 60px;
+    margin: 16px 0 28px;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #ffffff;
+    background: #1a7a3a;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .save-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  /* 할 일 목록 */
+  .todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .todo-item { margin-bottom: 20px; }
+  /* 고치기·지우기 */
+  .item-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .small-btn {
+    flex: 1;
+    min-height: 48px;
+    font-size: 18px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #222222;
+    background: #ffffff;
+    border: 2px solid #666666;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .small-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .small-btn.danger { color: #ffffff; background: #b00020; border-color: #b00020; }
+  .small-btn.ok { color: #ffffff; background: #1a7a3a; border-color: #1a7a3a; }
+  .confirm-text {
+    font-size: 20px;
+    font-weight: 700;
+    color: #8a0018;
+    margin: 8px 0 0;
+  }
+  .edit-box {
+    padding: 12px;
+    border: 3px solid #1a4d8f;
+    border-radius: 12px;
+    background: #eef4fc;
+  }
+  .edit-box .todo-input { margin-top: 4px; }
+  .error-msg {
+    font-size: 19px;
+    font-weight: 700;
+    color: #8a0018;
+    margin: 8px 0 0;
+  }
+  .error-msg::before { content: "⚠ "; }
+  .todo-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 14px 16px;
+    font-size: 20px;
+    font-family: inherit;
+    line-height: 1.5;
+    text-align: left;
+    color: #111111;
+    background: #ffffff;
+    border: 2px solid #888888;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .todo-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .todo-text { flex: 1; min-width: 0; }
+  .status {
+    flex: none;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 8px;
+    border: 2px solid #555555;
+    color: #333333;
+    white-space: nowrap;
+  }
+  .st-doing .todo-btn { border: 3px solid #1a4d8f; background: #eef4fc; }
+  .st-doing .status { color: #ffffff; background: #1a4d8f; border-color: #1a4d8f; }
+  .st-done .todo-btn { border-color: #bbbbbb; background: #f2f2f2; }
+  .st-done .todo-text { color: #555555; text-decoration: line-through; }
+  .st-done .status { color: #555555; border-color: #999999; }
+  .remain {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 16px;
+  }
+  /* 날짜 고르기 버튼 */
+  .due-label {
+    font-size: 18px;
+    color: #222222;
+    margin: 16px 0 8px;
+  }
+  .due-btns {
+    display: flex;
+    gap: 10px;
+  }
+  .due-btn {
+    flex: 1;
+    min-height: 52px;
+    font-size: 20px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #1a4d8f;
+    background: #ffffff;
+    border: 2px solid #1a4d8f;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .due-btn[aria-pressed="true"] {
+    color: #ffffff;
+    background: #1a4d8f;
+    border-width: 3px;
+  }
+  .due-btn[aria-pressed="true"]::before { content: "✓ "; }
+  .due-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .save-msg {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1a5a2a;
+    margin: -16px 0 24px;
+  }
+  /* 밀린 일 (빨간색 + 글자) */
+  .st-late .todo-btn { border: 3px solid #b00020; background: #fdecee; }
+  .st-late .todo-text { color: #8a0018; font-weight: 600; }
+  .late-tag {
+    display: inline-block;
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    background: #b00020;
+    padding: 0 8px;
+    border-radius: 6px;
+    margin-right: 6px;
+  }
+  /* 이번 주 요약, 최근 7일 */
+  .sub-title {
+    font-size: 24px;
+    margin: 36px 0 12px;
+    padding-top: 20px;
+    border-top: 2px solid #cccccc;
+  }
+  .week-summary {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .done-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .done-list li {
+    font-size: 19px;
+    padding: 10px 0;
+    border-bottom: 1px solid #dddddd;
+  }
+  .done-day {
+    display: block;
+    font-size: 18px;
+    color: #444444;
+  }
+  .tap-hint {
+    font-size: 18px;
+    color: #333333;
+    margin: 0 0 12px;
+  }
+  /* 모임 기록 화면 */
+  .field-label {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    margin: 24px 0 8px;
+  }
+  .field-help {
+    font-size: 18px;
+    color: #333333;
+    margin: -4px 0 8px;
+  }
+  .text-box {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 12px 14px;
+    font-size: 20px;
+    font-family: inherit;
+    color: #111111;
+    background: #ffffff;
+    border: 2px solid #555555;
+    border-radius: 12px;
+  }
+  .text-box:focus { outline: 4px solid #f0a500; outline-offset: 1px; border-color: #1a4d8f; }
+  textarea.text-box { min-height: 140px; line-height: 1.5; resize: vertical; }
+  .member-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .member-btn {
+    min-height: 52px;
+    min-width: calc(50% - 5px);
+    flex: 1 1 calc(50% - 5px);
+    padding: 8px 12px;
+    font-size: 20px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #222222;
+    background: #ffffff;
+    border: 2px solid #666666;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .member-btn::before { content: "☐ "; }
+  .member-btn[aria-pressed="true"] {
+    color: #ffffff;
+    background: #1a4d8f;
+    border: 3px solid #1a4d8f;
+  }
+  .member-btn[aria-pressed="true"]::before { content: "☑ "; }
+  .member-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .add-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .add-row .text-box { flex: 1; min-width: 0; }
+  .add-btn {
+    flex: none;
+    min-height: 56px;
+    padding: 0 14px;
+    font-size: 19px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #1a4d8f;
+    background: #ffffff;
+    border: 2px solid #1a4d8f;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .add-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .need-members {
+    font-size: 20px;
+    font-weight: 700;
+    color: #8a0018;
+    margin: 0 0 4px;
+  }
+  .calc-box {
+    font-size: 22px;
+    font-weight: 700;
+    padding: 12px 16px;
+    margin-top: 12px;
+    background: #f4f4f4;
+    border-radius: 12px;
+  }
+  .calc-box .calc-warn { color: #8a0018; }
+  .edit-members-btn { width: 100%; margin-top: 12px; }
+  .remove-box {
+    margin-top: 12px;
+    padding: 12px;
+    border: 2px solid #888888;
+    border-radius: 12px;
+    background: #fafafa;
+  }
+  .remove-list { list-style: none; margin: 0; padding: 0; }
+  .remove-list li {
+    padding: 8px 0;
+    border-bottom: 1px solid #dddddd;
+  }
+  .remove-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .remove-row .name { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; }
+  .remove-row .small-btn { flex: none; padding: 0 16px; }
+  .meeting-card {
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    border: 2px solid #888888;
+    border-radius: 12px;
+  }
+  .meeting-card h4 { font-size: 22px; margin: 0 0 6px; }
+  .meeting-card p { margin: 4px 0; font-size: 19px; }
+  .meeting-card .story {
+    white-space: pre-wrap;
+    background: #f7f7f7;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+  }
+  .alarm-tip {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.5;
+    margin: 36px 0 0;
+    padding: 14px 16px;
+    border: 2px solid #1a4d8f;
+    border-radius: 12px;
+    background: #eef4fc;
+    color: #111111;
+  }
+  .notice {
+    margin-top: 40px;
+    font-size: 16px;
+    color: #444444;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="app-title">오늘 할 일·총무 수첩</h1>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tab-todo" role="tab" aria-selected="true" aria-controls="screen-todo">할 일</button>
+    <button class="tab" id="tab-meeting" role="tab" aria-selected="false" aria-controls="screen-meeting">모임 기록</button>
+  </div>
+
+  <section class="screen" id="screen-todo" role="tabpanel" aria-labelledby="tab-todo">
+    <h2>오늘 할 일</h2>
+    <p class="date" id="todo-date"></p>
+    <p class="remain" id="todo-remain">남은 일 0개</p>
+
+    <label class="input-label" for="todo-input">할 일을 말하거나 적어 주세요 (키보드의 마이크 버튼을 누르면 말로 넣을 수 있어요)</label>
+    <input class="todo-input" id="todo-input" type="text" enterkeyhint="done" autocomplete="off" aria-describedby="todo-error">
+    <p class="error-msg" id="todo-error" role="alert" hidden>할 일을 말하거나 적어 주세요</p>
+    <p class="due-label" id="due-label">언제까지 할까요?</p>
+    <div class="due-btns" role="group" aria-labelledby="due-label">
+      <button class="due-btn" type="button" data-due="오늘" aria-pressed="true">오늘</button>
+      <button class="due-btn" type="button" data-due="내일" aria-pressed="false">내일</button>
+      <button class="due-btn" type="button" data-due="이번 주" aria-pressed="false">이번 주</button>
+    </div>
+    <button class="save-btn" id="todo-save" type="button">저장</button>
+    <p class="save-msg" id="save-msg" role="status" hidden></p>
+
+    <p class="tap-hint" id="todo-hint">할 일을 누를 때마다 안 했음 → 하는 중 → 했음으로 바뀌어요</p>
+    <ul class="todo-list" id="todo-list"></ul>
+    <p class="empty" id="todo-empty">오늘 할 일이 없습니다</p>
+
+    <h3 class="sub-title">이번 주 요약</h3>
+    <p class="week-summary" id="week-summary">이번 주 0개 중 0개 완료</p>
+
+    <h3 class="sub-title">최근 7일 다 한 일</h3>
+    <ul class="done-list" id="done-list"></ul>
+    <p class="empty" id="done-empty">최근 7일 동안 다 한 일이 없습니다</p>
+
+    <p class="alarm-tip">⏰ 아침 7시 30분에 휴대폰 시계 앱 알람을 '할 일 확인'으로 맞춰 두세요.</p>
+  </section>
+
+  <section class="screen" id="screen-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
+    <h2>모임 기록</h2>
+    <p class="date" id="meeting-date"></p>
+
+    <label class="field-label" for="m-date">모임 날짜</label>
+    <input class="text-box" id="m-date" type="date">
+
+    <p class="field-label" id="m-members-label">참석자 (이름을 눌러 체크하세요)</p>
+    <p class="need-members" id="m-need-members" hidden>회원 이름을 먼저 넣어 주세요</p>
+    <div class="member-grid" id="m-members" role="group" aria-labelledby="m-members-label"></div>
+    <div class="add-row">
+      <input class="text-box" id="m-new-member" type="text" autocomplete="off" enterkeyhint="done" placeholder="새 회원 이름" aria-label="새 회원 이름">
+      <button class="add-btn" id="m-add-member" type="button">회원 추가</button>
+    </div>
+    <p class="error-msg" id="m-member-error" role="alert" hidden></p>
+    <button class="small-btn edit-members-btn" id="m-edit-members" type="button" aria-expanded="false">회원 이름 지우기</button>
+    <div id="m-remove-box" class="remove-box" hidden>
+      <p class="field-help">지울 회원의 [지우기]를 누르세요. 지난 모임 기록에 적힌 이름은 그대로 남아요.</p>
+      <ul class="remove-list" id="m-remove-list"></ul>
+    </div>
+
+    <p class="calc-box" id="m-count">참석 인원 0명</p>
+
+    <label class="field-label" for="m-cost">총비용 (원)</label>
+    <input class="text-box" id="m-cost" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 150,000">
+    <p class="calc-box" id="m-per"></p>
+
+    <label class="field-label" for="m-story">홍보용 이야기</label>
+    <p class="field-help">키보드의 마이크 버튼을 누르면 말로 넣을 수 있어요</p>
+    <textarea class="text-box" id="m-story"></textarea>
+
+    <button class="save-btn" id="m-save" type="button">저장</button>
+    <p class="error-msg" id="m-save-error" role="alert" hidden></p>
+    <p class="save-msg" id="m-save-msg" role="status" hidden></p>
+
+    <h3 class="sub-title">지난 모임</h3>
+    <div id="m-list"></div>
+    <p class="empty" id="m-empty">아직 모임 기록이 없습니다</p>
+  </section>
+
+  <p class="notice">기록은 이 휴대폰 안에만 저장됩니다. 휴대폰을 바꾸거나 인터넷 기록을 지우면 사라질 수 있어요.</p>
+</div>
+
+<script>
+  // 오늘 날짜를 "12월 18일 (금)" 모양으로 (휴대폰 현지 시간 기준)
+  function koreanDate(d) {
+    var days = ['일', '월', '화', '수', '목', '금', '토'];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + days[d.getDay()] + ')';
+  }
+
+  var today = new Date();
+  document.getElementById('todo-date').textContent = koreanDate(today);
+  document.getElementById('meeting-date').textContent = koreanDate(today);
+
+  // "2026-12-18" 모양 날짜 글자 (휴대폰 현지 연·월·일로 직접 만듦)
+  function dateKey(d) {
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  // "2026-12-18" 글자를 다시 날짜로 (현지 시간)
+  function parseKey(key) {
+    var p = String(key).split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function addDays(d, n) {
+    var r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    r.setDate(r.getDate() + n);
+    return r;
+  }
+  // 그 주 월요일
+  function mondayOf(d) {
+    return addDays(d, -((d.getDay() + 6) % 7));
+  }
+
+  // 휴대폰 안 저장소에서 읽기 (오류가 나면 빈 목록으로 시작)
+  function loadList(key) {
+    try {
+      var data = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveList(key, list) {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      alert('저장하지 못했어요. 휴대폰 저장 공간을 확인해 주세요.');
+      return false;
+    }
+  }
+
+  var todos = loadList('todos');
+  var todoInput = document.getElementById('todo-input');
+  var todoList = document.getElementById('todo-list');
+  var todoEmpty = document.getElementById('todo-empty');
+
+  var todoRemain = document.getElementById('todo-remain');
+  var todoHint = document.getElementById('todo-hint');
+
+  // 누를 때마다 바뀌는 순서: 안 했음 → 하는 중 → 했음 → 안 했음
+  var NEXT_STATUS = { '안 했음': '하는 중', '하는 중': '했음', '했음': '안 했음' };
+
+  // 목록 순서 번호: 밀린 일 → 하는 중 → 안 했음 → 했음
+  function orderOf(t, todayKey) {
+    if (t.status === '했음') return 3;
+    if (t.dueDate < todayKey) return 0;
+    if (t.status === '하는 중') return 1;
+    return 2;
+  }
+
+  // 오늘 목록 그리기
+  // - 마감 날짜가 오늘이거나 지났고 아직 '했음'이 아닌 일
+  // - 오늘 '했음'으로 바꾼 일 (아래쪽에 회색 줄긋기)
+  //   ('이번 주' 일은 그 주 월요일부터 매일 보임)
+  function renderTodos() {
+    var todayKey = dateKey(new Date());
+    var shown = todos.filter(function (t) {
+      if (t.status === '했음') return t.doneDate === todayKey;
+      if (t.dueType === '이번 주') return dateKey(mondayOf(parseKey(t.dueDate))) <= todayKey;
+      return t.dueDate <= todayKey;
+    });
+    shown.sort(function (a, b) { return orderOf(a, todayKey) - orderOf(b, todayKey); });
+
+    todoList.innerHTML = '';
+    shown.forEach(function (t) {
+      var li = document.createElement('li');
+      if (t.id === editingId) {
+        li.className = 'todo-item';
+        li.appendChild(makeEditBox(t));
+        todoList.appendChild(li);
+        return;
+      }
+      var late = t.status !== '했음' && t.dueDate < todayKey;
+      li.className = 'todo-item' +
+        (late ? ' st-late' : '') +
+        (t.status === '하는 중' ? ' st-doing' : '') +
+        (t.status === '했음' ? ' st-done' : '');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'todo-btn';
+      var text = document.createElement('span');
+      text.className = 'todo-text';
+      if (late) {
+        var tag = document.createElement('span');
+        tag.className = 'late-tag';
+        tag.textContent = '밀린 일';
+        text.appendChild(tag);
+      }
+      text.appendChild(document.createTextNode(t.text));
+      var badge = document.createElement('span');
+      badge.className = 'status';
+      badge.textContent = t.status;
+      btn.appendChild(text);
+      btn.appendChild(badge);
+      btn.addEventListener('click', function () { changeStatus(t.id); });
+      li.appendChild(btn);
+      li.appendChild(makeActions(t));
+      todoList.appendChild(li);
+    });
+
+    var remain = shown.filter(function (t) { return t.status !== '했음'; }).length;
+    todoRemain.textContent = '남은 일 ' + remain + '개';
+    todoEmpty.hidden = shown.length > 0;
+    todoHint.hidden = shown.length === 0;
+
+    renderWeekSummary(todayKey);
+    renderRecentDone(todayKey);
+  }
+
+  // 이번 주 요약: 이번 주(월~일)에 넣은 일 중 '했음'인 수
+  function renderWeekSummary(todayKey) {
+    var mon = mondayOf(parseKey(todayKey));
+    var startKey = dateKey(mon);
+    var endKey = dateKey(addDays(mon, 6));
+    var thisWeek = todos.filter(function (t) {
+      return t.createdDate >= startKey && t.createdDate <= endKey;
+    });
+    var done = thisWeek.filter(function (t) { return t.status === '했음'; }).length;
+    document.getElementById('week-summary').textContent =
+      '이번 주 ' + thisWeek.length + '개 중 ' + done + '개 완료';
+  }
+
+  // 최근 7일 다 한 일: 오늘 포함 최근 7일 안에 '했음'이 된 일 (최근 것이 위)
+  function renderRecentDone(todayKey) {
+    var fromKey = dateKey(addDays(parseKey(todayKey), -6));
+    var list = todos.filter(function (t) {
+      return t.status === '했음' && t.doneDate && t.doneDate >= fromKey && t.doneDate <= todayKey;
+    });
+    list.sort(function (a, b) { return a.doneDate < b.doneDate ? 1 : a.doneDate > b.doneDate ? -1 : 0; });
+    var ul = document.getElementById('done-list');
+    ul.innerHTML = '';
+    list.forEach(function (t) {
+      var li = document.createElement('li');
+      var day = document.createElement('span');
+      day.className = 'done-day';
+      day.textContent = koreanDate(parseKey(t.doneDate)) + ' 완료';
+      li.appendChild(day);
+      li.appendChild(document.createTextNode(t.text));
+      ul.appendChild(li);
+    });
+    document.getElementById('done-empty').hidden = list.length > 0;
+  }
+
+  // 할 일을 누르면 상태 바꾸기
+  function changeStatus(id) {
+    var t = todos.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    var before = { status: t.status, doneDate: t.doneDate };
+    t.status = NEXT_STATUS[t.status] || '안 했음';
+    t.doneDate = (t.status === '했음') ? dateKey(new Date()) : null;
+    if (!saveList('todos', todos)) {
+      t.status = before.status;
+      t.doneDate = before.doneDate;
+    }
+    renderTodos();
+  }
+
+  // 날짜 고르기 버튼 (처음엔 '오늘')
+  var dueType = '오늘';
+  var dueBtns = document.querySelectorAll('.due-btn');
+  function selectDue(type) {
+    dueType = type;
+    for (var i = 0; i < dueBtns.length; i++) {
+      dueBtns[i].setAttribute('aria-pressed', dueBtns[i].getAttribute('data-due') === type ? 'true' : 'false');
+    }
+  }
+  for (var i = 0; i < dueBtns.length; i++) {
+    dueBtns[i].addEventListener('click', function () { selectDue(this.getAttribute('data-due')); });
+  }
+
+  // 고른 날짜에 맞는 실제 마감 날짜
+  function dueDateFor(type, today) {
+    if (type === '내일') return dateKey(addDays(today, 1));
+    if (type === '이번 주') return dateKey(addDays(mondayOf(today), 6)); // 그 주 일요일
+    return dateKey(today);
+  }
+
+  // ---- 고치기·지우기 ----
+  var editingId = null;     // 지금 고치고 있는 할 일
+  var confirmingId = null;  // "정말 지울까요?"를 묻고 있는 할 일
+
+  function makeBtn(label, cls, onClick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'small-btn' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  // 할 일 아래 [고치기] [지우기] (지우기를 누르면 한 번 더 묻기)
+  function makeActions(t) {
+    var wrap = document.createElement('div');
+    if (t.id === confirmingId) {
+      var q = document.createElement('p');
+      q.className = 'confirm-text';
+      q.textContent = '정말 지울까요?';
+      wrap.appendChild(q);
+      var row = document.createElement('div');
+      row.className = 'item-actions';
+      row.appendChild(makeBtn('네, 지울게요', 'danger', function () { deleteTodo(t.id); }));
+      row.appendChild(makeBtn('아니요', '', function () { confirmingId = null; renderTodos(); }));
+      wrap.appendChild(row);
+      return wrap;
+    }
+    wrap.className = 'item-actions';
+    wrap.appendChild(makeBtn('고치기', '', function () {
+      editingId = t.id; confirmingId = null; renderTodos();
+      var box = document.getElementById('edit-input');
+      if (box) { box.focus(); }
+    }));
+    wrap.appendChild(makeBtn('지우기', '', function () {
+      confirmingId = t.id; editingId = null; renderTodos();
+    }));
+    return wrap;
+  }
+
+  // 고치는 칸
+  function makeEditBox(t) {
+    var box = document.createElement('div');
+    box.className = 'edit-box';
+    var label = document.createElement('label');
+    label.className = 'input-label';
+    label.setAttribute('for', 'edit-input');
+    label.textContent = '고칠 글을 적어 주세요';
+    var input = document.createElement('input');
+    input.className = 'todo-input';
+    input.id = 'edit-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.setAttribute('enterkeyhint', 'done');
+    input.value = t.text;
+    var err = document.createElement('p');
+    err.className = 'error-msg';
+    err.setAttribute('role', 'alert');
+    err.textContent = '할 일을 말하거나 적어 주세요';
+    err.hidden = true;
+    function finish() {
+      var v = input.value.trim();
+      if (!v) { err.hidden = false; input.focus(); return; }
+      var old = t.text;
+      t.text = v;
+      if (!saveList('todos', todos)) { t.text = old; return; }
+      editingId = null;
+      renderTodos();
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(); }
+    });
+    input.addEventListener('input', function () { err.hidden = true; });
+    var row = document.createElement('div');
+    row.className = 'item-actions';
+    row.appendChild(makeBtn('고친 글 저장', 'ok', finish));
+    row.appendChild(makeBtn('그만두기', '', function () { editingId = null; renderTodos(); }));
+    box.appendChild(label);
+    box.appendChild(input);
+    box.appendChild(err);
+    box.appendChild(row);
+    return box;
+  }
+
+  function deleteTodo(id) {
+    var before = todos;
+    todos = todos.filter(function (x) { return x.id !== id; });
+    if (!saveList('todos', todos)) todos = before;
+    confirmingId = null;
+    renderTodos();
+  }
+
+  var saveMsg = document.getElementById('save-msg');
+  var todoError = document.getElementById('todo-error');
+  todoInput.addEventListener('input', function () { todoError.hidden = true; });
+
+  // [저장] 누르면 할 일 하나 추가
+  function addTodo() {
+    var text = todoInput.value.trim();
+    if (!text) {
+      todoError.hidden = false;
+      saveMsg.hidden = true;
+      todoInput.focus();
+      return;
+    }
+    todoError.hidden = true;
+    var now = new Date();
+    var todayKey = dateKey(now);
+    var type = dueType || '오늘';
+    todos.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      text: text,
+      createdDate: todayKey,
+      dueType: type,
+      dueDate: dueDateFor(type, now),
+      status: '안 했음',
+      doneDate: null
+    });
+    if (saveList('todos', todos)) {
+      todoInput.value = '';
+      if (type === '내일') {
+        saveMsg.textContent = '내일 할 일로 저장했어요. 내일 목록에 나와요.';
+        saveMsg.hidden = false;
+      } else {
+        saveMsg.hidden = true;
+      }
+      selectDue('오늘');
+      renderTodos();
+    } else {
+      todos.pop();
+    }
+  }
+  document.getElementById('todo-save').addEventListener('click', addTodo);
+  todoInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTodo(); }
+  });
+
+  renderTodos();
+
+  // ================= 모임 기록 =================
+  function loadMembers() {
+    var list = loadList('members');
+    return list.filter(function (n) { return typeof n === 'string' && n.trim(); });
+  }
+  var members = loadMembers();
+  var meetings = loadList('meetings');
+  var checked = {};            // 체크한 참석자 이름
+  var confirmingMeetingId = null;
+
+  var mDate = document.getElementById('m-date');
+  var mMembers = document.getElementById('m-members');
+  var mNewMember = document.getElementById('m-new-member');
+  var mMemberError = document.getElementById('m-member-error');
+  var mCost = document.getElementById('m-cost');
+  var mStory = document.getElementById('m-story');
+  var mSaveError = document.getElementById('m-save-error');
+  var mSaveMsg = document.getElementById('m-save-msg');
+
+  // 150000 → "150,000"
+  function withComma(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function won(n) { return withComma(n) + '원'; }
+
+  function costValue() {
+    var digits = mCost.value.replace(/[^0-9]/g, '');
+    return digits ? Number(digits) : 0;
+  }
+  function attendees() {
+    return members.filter(function (n) { return checked[n]; });
+  }
+
+  // 참석자 이름 버튼 그리기
+  function renderMembers() {
+    mMembers.innerHTML = '';
+    document.getElementById('m-need-members').hidden = members.length > 0;
+    members.forEach(function (name) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'member-btn';
+      b.textContent = name;
+      b.setAttribute('aria-pressed', checked[name] ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        checked[name] = !checked[name];
+        b.setAttribute('aria-pressed', checked[name] ? 'true' : 'false');
+        mSaveError.hidden = true;
+        renderCalc();
+      });
+      mMembers.appendChild(b);
+    });
+    renderRemoveList();
+  }
+
+  // ---- 회원 이름 지우기 ----
+  var removeBox = document.getElementById('m-remove-box');
+  var editMembersBtn = document.getElementById('m-edit-members');
+  var confirmingMember = null;
+
+  editMembersBtn.addEventListener('click', function () {
+    var open = removeBox.hidden;
+    removeBox.hidden = !open;
+    editMembersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    editMembersBtn.textContent = open ? '회원 이름 지우기 닫기' : '회원 이름 지우기';
+    confirmingMember = null;
+    renderRemoveList();
+  });
+
+  function renderRemoveList() {
+    editMembersBtn.hidden = members.length === 0;
+    if (members.length === 0) {
+      removeBox.hidden = true;
+      editMembersBtn.setAttribute('aria-expanded', 'false');
+      editMembersBtn.textContent = '회원 이름 지우기';
+    }
+    var ul = document.getElementById('m-remove-list');
+    ul.innerHTML = '';
+    members.forEach(function (name) {
+      var li = document.createElement('li');
+      var row = document.createElement('div');
+      row.className = 'remove-row';
+      var nm = document.createElement('span');
+      nm.className = 'name';
+      nm.textContent = name;
+      row.appendChild(nm);
+      if (name !== confirmingMember) {
+        row.appendChild(makeBtn('지우기', '', function () { confirmingMember = name; renderRemoveList(); }));
+        li.appendChild(row);
+      } else {
+        li.appendChild(row);
+        var q = document.createElement('p');
+        q.className = 'confirm-text';
+        q.textContent = '정말 지울까요?';
+        li.appendChild(q);
+        var act = document.createElement('div');
+        act.className = 'item-actions';
+        act.appendChild(makeBtn('네, 지울게요', 'danger', function () { removeMember(name); }));
+        act.appendChild(makeBtn('아니요', '', function () { confirmingMember = null; renderRemoveList(); }));
+        li.appendChild(act);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function removeMember(name) {
+    var before = members;
+    members = members.filter(function (n) { return n !== name; });
+    if (!saveList('members', members)) { members = before; return; }
+    delete checked[name];
+    confirmingMember = null;
+    renderMembers();
+    renderCalc();
+  }
+
+  // 참석 인원과 1인당 금액 자동 계산
+  function renderCalc() {
+    var count = attendees().length;
+    document.getElementById('m-count').textContent = '참석 인원 ' + count + '명';
+    var per = document.getElementById('m-per');
+    per.innerHTML = '';
+    var span = document.createElement('span');
+    if (count === 0) {
+      span.className = 'calc-warn';
+      span.textContent = '1인당 금액: 참석자를 체크해 주세요';
+    } else {
+      span.textContent = '1인당 금액 ' + won(Math.round(costValue() / count));
+    }
+    per.appendChild(span);
+  }
+
+  // [회원 추가]
+  function addMember() {
+    var name = mNewMember.value.trim();
+    if (!name) {
+      mMemberError.textContent = '회원 이름을 적어 주세요';
+      mMemberError.hidden = false;
+      mNewMember.focus();
+      return;
+    }
+    if (members.indexOf(name) !== -1) {
+      mMemberError.textContent = '이미 있는 이름이에요';
+      mMemberError.hidden = false;
+      return;
+    }
+    members.push(name);
+    if (!saveList('members', members)) { members.pop(); return; }
+    mNewMember.value = '';
+    mMemberError.hidden = true;
+    renderMembers();
+    renderCalc();
+  }
+  document.getElementById('m-add-member').addEventListener('click', addMember);
+  mNewMember.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addMember(); }
+  });
+  mNewMember.addEventListener('input', function () { mMemberError.hidden = true; });
+
+  // 총비용: 숫자만, 쉼표 자동
+  mCost.addEventListener('input', function () {
+    var digits = mCost.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+    mCost.value = digits ? withComma(digits) : '';
+    renderCalc();
+  });
+
+  // 지난 모임 목록 (최근 것이 위)
+  function renderMeetings() {
+    var list = meetings.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return String(a.id) < String(b.id) ? 1 : -1;
+    });
+    var box = document.getElementById('m-list');
+    box.innerHTML = '';
+    list.forEach(function (m) {
+      var card = document.createElement('div');
+      card.className = 'meeting-card';
+      var h = document.createElement('h4');
+      h.textContent = koreanDate(parseKey(m.date));
+      card.appendChild(h);
+      function line(txt) {
+        var p = document.createElement('p');
+        p.textContent = txt;
+        card.appendChild(p);
+      }
+      line('참석 ' + m.count + '명: ' + (m.attendees || []).join(', '));
+      line('총비용 ' + won(m.totalCost || 0));
+      line('1인당 ' + won(m.perPerson || 0));
+      if (m.story) {
+        var st = document.createElement('p');
+        st.className = 'story';
+        st.textContent = m.story;
+        card.appendChild(st);
+      }
+      if (m.id === confirmingMeetingId) {
+        var q = document.createElement('p');
+        q.className = 'confirm-text';
+        q.textContent = '정말 지울까요?';
+        card.appendChild(q);
+        var row = document.createElement('div');
+        row.className = 'item-actions';
+        row.appendChild(makeBtn('네, 지울게요', 'danger', function () { deleteMeeting(m.id); }));
+        row.appendChild(makeBtn('아니요', '', function () { confirmingMeetingId = null; renderMeetings(); }));
+        card.appendChild(row);
+      } else {
+        var row2 = document.createElement('div');
+        row2.className = 'item-actions';
+        row2.appendChild(makeBtn('지우기', '', function () { confirmingMeetingId = m.id; renderMeetings(); }));
+        card.appendChild(row2);
+      }
+      box.appendChild(card);
+    });
+    document.getElementById('m-empty').hidden = list.length > 0;
+  }
+
+  function deleteMeeting(id) {
+    var before = meetings;
+    meetings = meetings.filter(function (x) { return x.id !== id; });
+    if (!saveList('meetings', meetings)) meetings = before;
+    confirmingMeetingId = null;
+    renderMeetings();
+  }
+
+  function resetMeetingForm() {
+    mDate.value = dateKey(new Date());
+    checked = {};
+    mCost.value = '';
+    mStory.value = '';
+    renderMembers();
+    renderCalc();
+  }
+
+  // 모임 [저장]
+  document.getElementById('m-save').addEventListener('click', function () {
+    var people = attendees();
+    mSaveMsg.hidden = true;
+    if (people.length === 0) {
+      mSaveError.textContent = '참석자를 체크해 주세요';
+      mSaveError.hidden = false;
+      return;
+    }
+    mSaveError.hidden = true;
+    var total = costValue();
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(mDate.value) ? mDate.value : dateKey(new Date());
+    meetings.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      date: date,
+      attendees: people,
+      count: people.length,
+      totalCost: total,
+      perPerson: Math.round(total / people.length),
+      story: mStory.value.trim()
+    });
+    if (!saveList('meetings', meetings)) { meetings.pop(); return; }
+    resetMeetingForm();
+    renderMeetings();
+    mSaveMsg.textContent = '모임 기록을 저장했어요. 아래 지난 모임에 있어요.';
+    mSaveMsg.hidden = false;
+  });
+
+  resetMeetingForm();
+  renderMeetings();
+
+  // [할 일] / [모임 기록] 화면 바꾸기
+  var tabs = [
+    { button: document.getElementById('tab-todo'), screen: document.getElementById('screen-todo') },
+    { button: document.getElementById('tab-meeting'), screen: document.getElementById('screen-meeting') }
+  ];
+  tabs.forEach(function (t) {
+    t.button.addEventListener('click', function () {
+      tabs.forEach(function (o) {
+        var on = (o === t);
+        o.button.setAttribute('aria-selected', on ? 'true' : 'false');
+        o.screen.hidden = !on;
+      });
+      window.scrollTo(0, 0);
+    });
+  });
+</script>
+</body>
+</html>
