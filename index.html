@@ -362,6 +362,26 @@
     border-radius: 12px;
   }
   .calc-box .calc-warn { color: #8a0018; }
+  .edit-members-btn { width: 100%; margin-top: 12px; }
+  .remove-box {
+    margin-top: 12px;
+    padding: 12px;
+    border: 2px solid #888888;
+    border-radius: 12px;
+    background: #fafafa;
+  }
+  .remove-list { list-style: none; margin: 0; padding: 0; }
+  .remove-list li {
+    padding: 8px 0;
+    border-bottom: 1px solid #dddddd;
+  }
+  .remove-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .remove-row .name { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; }
+  .remove-row .small-btn { flex: none; padding: 0 16px; }
   .meeting-card {
     padding: 14px 16px;
     margin-bottom: 16px;
@@ -451,6 +471,11 @@
       <button class="add-btn" id="m-add-member" type="button">회원 추가</button>
     </div>
     <p class="error-msg" id="m-member-error" role="alert" hidden></p>
+    <button class="small-btn edit-members-btn" id="m-edit-members" type="button" aria-expanded="false">회원 이름 지우기</button>
+    <div id="m-remove-box" class="remove-box" hidden>
+      <p class="field-help">지울 회원의 [지우기]를 누르세요. 지난 모임 기록에 적힌 이름은 그대로 남아요.</p>
+      <ul class="remove-list" id="m-remove-list"></ul>
+    </div>
 
     <p class="calc-box" id="m-count">참석 인원 0명</p>
 
@@ -862,6 +887,67 @@
       });
       mMembers.appendChild(b);
     });
+    renderRemoveList();
+  }
+
+  // ---- 회원 이름 지우기 ----
+  var removeBox = document.getElementById('m-remove-box');
+  var editMembersBtn = document.getElementById('m-edit-members');
+  var confirmingMember = null;
+
+  editMembersBtn.addEventListener('click', function () {
+    var open = removeBox.hidden;
+    removeBox.hidden = !open;
+    editMembersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    editMembersBtn.textContent = open ? '회원 이름 지우기 닫기' : '회원 이름 지우기';
+    confirmingMember = null;
+    renderRemoveList();
+  });
+
+  function renderRemoveList() {
+    editMembersBtn.hidden = members.length === 0;
+    if (members.length === 0) {
+      removeBox.hidden = true;
+      editMembersBtn.setAttribute('aria-expanded', 'false');
+      editMembersBtn.textContent = '회원 이름 지우기';
+    }
+    var ul = document.getElementById('m-remove-list');
+    ul.innerHTML = '';
+    members.forEach(function (name) {
+      var li = document.createElement('li');
+      var row = document.createElement('div');
+      row.className = 'remove-row';
+      var nm = document.createElement('span');
+      nm.className = 'name';
+      nm.textContent = name;
+      row.appendChild(nm);
+      if (name !== confirmingMember) {
+        row.appendChild(makeBtn('지우기', '', function () { confirmingMember = name; renderRemoveList(); }));
+        li.appendChild(row);
+      } else {
+        li.appendChild(row);
+        var q = document.createElement('p');
+        q.className = 'confirm-text';
+        q.textContent = '정말 지울까요?';
+        li.appendChild(q);
+        var act = document.createElement('div');
+        act.className = 'item-actions';
+        act.appendChild(makeBtn('네, 지울게요', 'danger', function () { removeMember(name); }));
+        act.appendChild(makeBtn('아니요', '', function () { confirmingMember = null; renderRemoveList(); }));
+        li.appendChild(act);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function removeMember(name) {
+    var before = members;
+    members = members.filter(function (n) { return n !== name; });
+    if (!saveList('members', members)) { members = before; return; }
+    delete checked[name];
+    confirmingMember = null;
+    renderMembers();
+    renderCalc();
   }
 
   // 참석 인원과 1인당 금액 자동 계산
