@@ -71,6 +71,55 @@
     text-align: center;
   }
   [hidden] { display: none !important; }
+  /* 할 일 넣기 */
+  .input-label {
+    display: block;
+    font-size: 18px;
+    color: #222222;
+    margin-bottom: 8px;
+  }
+  .todo-input {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 12px 14px;
+    font-size: 20px;
+    font-family: inherit;
+    color: #111111;
+    background: #ffffff;
+    border: 2px solid #555555;
+    border-radius: 12px;
+  }
+  .todo-input:focus { outline: 4px solid #f0a500; outline-offset: 1px; border-color: #1a4d8f; }
+  .save-btn {
+    display: block;
+    width: 100%;
+    min-height: 60px;
+    margin: 16px 0 28px;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #ffffff;
+    background: #1a7a3a;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .save-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  /* 할 일 목록 */
+  .todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .todo-item {
+    font-size: 20px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border: 2px solid #888888;
+    border-radius: 12px;
+    background: #ffffff;
+  }
   .notice {
     margin-top: 40px;
     font-size: 16px;
@@ -91,7 +140,13 @@
   <section class="screen" id="screen-todo" role="tabpanel" aria-labelledby="tab-todo">
     <h2>오늘 할 일</h2>
     <p class="date" id="todo-date"></p>
-    <p class="empty">오늘 할 일이 없습니다</p>
+
+    <label class="input-label" for="todo-input">할 일을 말하거나 적어 주세요 (키보드의 마이크 버튼을 누르면 말로 넣을 수 있어요)</label>
+    <input class="todo-input" id="todo-input" type="text" enterkeyhint="done" autocomplete="off">
+    <button class="save-btn" id="todo-save" type="button">저장</button>
+
+    <ul class="todo-list" id="todo-list"></ul>
+    <p class="empty" id="todo-empty">오늘 할 일이 없습니다</p>
   </section>
 
   <section class="screen" id="screen-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
@@ -113,6 +168,79 @@
   var today = new Date();
   document.getElementById('todo-date').textContent = koreanDate(today);
   document.getElementById('meeting-date').textContent = koreanDate(today);
+
+  // "2026-12-18" 모양 날짜 글자 (휴대폰 현지 연·월·일로 직접 만듦)
+  function dateKey(d) {
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  // 휴대폰 안 저장소에서 읽기 (오류가 나면 빈 목록으로 시작)
+  function loadList(key) {
+    try {
+      var data = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveList(key, list) {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      alert('저장하지 못했어요. 휴대폰 저장 공간을 확인해 주세요.');
+      return false;
+    }
+  }
+
+  var todos = loadList('todos');
+  var todoInput = document.getElementById('todo-input');
+  var todoList = document.getElementById('todo-list');
+  var todoEmpty = document.getElementById('todo-empty');
+
+  // 오늘 목록 그리기: 마감 날짜가 오늘이거나 지난 일
+  function renderTodos() {
+    var todayKey = dateKey(new Date());
+    var shown = todos.filter(function (t) { return t.dueDate <= todayKey; });
+    todoList.innerHTML = '';
+    shown.forEach(function (t) {
+      var li = document.createElement('li');
+      li.className = 'todo-item';
+      li.textContent = t.text;
+      todoList.appendChild(li);
+    });
+    todoEmpty.hidden = shown.length > 0;
+  }
+
+  // [저장] 누르면 할 일 하나 추가
+  function addTodo() {
+    var text = todoInput.value.trim();
+    if (!text) return;
+    var todayKey = dateKey(new Date());
+    todos.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      text: text,
+      createdDate: todayKey,
+      dueType: '오늘',
+      dueDate: todayKey,
+      status: '안 했음',
+      doneDate: null
+    });
+    if (saveList('todos', todos)) {
+      todoInput.value = '';
+      renderTodos();
+    } else {
+      todos.pop();
+    }
+  }
+  document.getElementById('todo-save').addEventListener('click', addTodo);
+  todoInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTodo(); }
+  });
+
+  renderTodos();
 
   // [할 일] / [모임 기록] 화면 바꾸기
   var tabs = [
