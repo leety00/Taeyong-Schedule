@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 할 일·총무 수첩</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #111111;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    font-size: 20px;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 32px;
+  }
+  .app-title {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 4px 0 16px;
+    text-align: center;
+  }
+  /* 맨 위 전환 버튼 */
+  .tabs {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .tab {
+    flex: 1;
+    min-height: 60px;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: inherit;
+    border: 3px solid #1a4d8f;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #1a4d8f;
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    background: #1a4d8f;
+    color: #ffffff;
+  }
+  .tab:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  /* 화면 */
+  .screen h2 {
+    font-size: 28px;
+    margin: 0 0 8px;
+  }
+  .date {
+    font-size: 22px;
+    font-weight: 600;
+    color: #333333;
+    margin: 0 0 16px;
+  }
+  .empty {
+    font-size: 20px;
+    color: #333333;
+    padding: 24px 16px;
+    border: 2px dashed #888888;
+    border-radius: 12px;
+    text-align: center;
+  }
+  [hidden] { display: none !important; }
+  .notice {
+    margin-top: 40px;
+    font-size: 16px;
+    color: #444444;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="app-title">오늘 할 일·총무 수첩</h1>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tab-todo" role="tab" aria-selected="true" aria-controls="screen-todo">할 일</button>
+    <button class="tab" id="tab-meeting" role="tab" aria-selected="false" aria-controls="screen-meeting">모임 기록</button>
+  </div>
+
+  <section class="screen" id="screen-todo" role="tabpanel" aria-labelledby="tab-todo">
+    <h2>오늘 할 일</h2>
+    <p class="date" id="todo-date"></p>
+    <p class="empty">오늘 할 일이 없습니다</p>
+  </section>
+
+  <section class="screen" id="screen-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
+    <h2>모임 기록</h2>
+    <p class="date" id="meeting-date"></p>
+    <p class="empty">아직 모임 기록이 없습니다</p>
+  </section>
+
+  <p class="notice">기록은 이 휴대폰 안에만 저장됩니다. 휴대폰을 바꾸거나 인터넷 기록을 지우면 사라질 수 있어요.</p>
+</div>
+
+<script>
+  // 오늘 날짜를 "12월 18일 (금)" 모양으로 (휴대폰 현지 시간 기준)
+  function koreanDate(d) {
+    var days = ['일', '월', '화', '수', '목', '금', '토'];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + days[d.getDay()] + ')';
+  }
+
+  var today = new Date();
+  document.getElementById('todo-date').textContent = koreanDate(today);
+  document.getElementById('meeting-date').textContent = koreanDate(today);
+
+  // [할 일] / [모임 기록] 화면 바꾸기
+  var tabs = [
+    { button: document.getElementById('tab-todo'), screen: document.getElementById('screen-todo') },
+    { button: document.getElementById('tab-meeting'), screen: document.getElementById('screen-meeting') }
+  ];
+  tabs.forEach(function (t) {
+    t.button.addEventListener('click', function () {
+      tabs.forEach(function (o) {
+        var on = (o === t);
+        o.button.setAttribute('aria-selected', on ? 'true' : 'false');
+        o.screen.hidden = !on;
+      });
+      window.scrollTo(0, 0);
+    });
+  });
+</script>
+</body>
+</html>
