@@ -112,13 +112,50 @@
     margin: 0;
     padding: 0;
   }
-  .todo-item {
-    font-size: 20px;
+  .todo-item { margin-bottom: 12px; }
+  .todo-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
     padding: 14px 16px;
-    margin-bottom: 12px;
+    font-size: 20px;
+    font-family: inherit;
+    line-height: 1.5;
+    text-align: left;
+    color: #111111;
+    background: #ffffff;
     border: 2px solid #888888;
     border-radius: 12px;
-    background: #ffffff;
+    cursor: pointer;
+  }
+  .todo-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .todo-text { flex: 1; min-width: 0; }
+  .status {
+    flex: none;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 8px;
+    border: 2px solid #555555;
+    color: #333333;
+    white-space: nowrap;
+  }
+  .st-doing .todo-btn { border: 3px solid #1a4d8f; background: #eef4fc; }
+  .st-doing .status { color: #ffffff; background: #1a4d8f; border-color: #1a4d8f; }
+  .st-done .todo-btn { border-color: #bbbbbb; background: #f2f2f2; }
+  .st-done .todo-text { color: #555555; text-decoration: line-through; }
+  .st-done .status { color: #555555; border-color: #999999; }
+  .remain {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 16px;
+  }
+  .tap-hint {
+    font-size: 18px;
+    color: #333333;
+    margin: 0 0 12px;
   }
   .notice {
     margin-top: 40px;
@@ -140,11 +177,13 @@
   <section class="screen" id="screen-todo" role="tabpanel" aria-labelledby="tab-todo">
     <h2>오늘 할 일</h2>
     <p class="date" id="todo-date"></p>
+    <p class="remain" id="todo-remain">남은 일 0개</p>
 
     <label class="input-label" for="todo-input">할 일을 말하거나 적어 주세요 (키보드의 마이크 버튼을 누르면 말로 넣을 수 있어요)</label>
     <input class="todo-input" id="todo-input" type="text" enterkeyhint="done" autocomplete="off">
     <button class="save-btn" id="todo-save" type="button">저장</button>
 
+    <p class="tap-hint" id="todo-hint">할 일을 누를 때마다 안 했음 → 하는 중 → 했음으로 바뀌어요</p>
     <ul class="todo-list" id="todo-list"></ul>
     <p class="empty" id="todo-empty">오늘 할 일이 없습니다</p>
   </section>
@@ -200,18 +239,71 @@
   var todoList = document.getElementById('todo-list');
   var todoEmpty = document.getElementById('todo-empty');
 
-  // 오늘 목록 그리기: 마감 날짜가 오늘이거나 지난 일
+  var todoRemain = document.getElementById('todo-remain');
+  var todoHint = document.getElementById('todo-hint');
+
+  // 누를 때마다 바뀌는 순서: 안 했음 → 하는 중 → 했음 → 안 했음
+  var NEXT_STATUS = { '안 했음': '하는 중', '하는 중': '했음', '했음': '안 했음' };
+
+  // 목록 순서 번호: 밀린 일 → 하는 중 → 안 했음 → 했음
+  function orderOf(t, todayKey) {
+    if (t.status === '했음') return 3;
+    if (t.dueDate < todayKey) return 0;
+    if (t.status === '하는 중') return 1;
+    return 2;
+  }
+
+  // 오늘 목록 그리기
+  // - 마감 날짜가 오늘이거나 지났고 아직 '했음'이 아닌 일
+  // - 오늘 '했음'으로 바꾼 일 (아래쪽에 회색 줄긋기)
   function renderTodos() {
     var todayKey = dateKey(new Date());
-    var shown = todos.filter(function (t) { return t.dueDate <= todayKey; });
+    var shown = todos.filter(function (t) {
+      if (t.status === '했음') return t.doneDate === todayKey;
+      return t.dueDate <= todayKey;
+    });
+    shown.sort(function (a, b) { return orderOf(a, todayKey) - orderOf(b, todayKey); });
+
     todoList.innerHTML = '';
     shown.forEach(function (t) {
       var li = document.createElement('li');
-      li.className = 'todo-item';
-      li.textContent = t.text;
+      li.className = 'todo-item' +
+        (t.status === '하는 중' ? ' st-doing' : '') +
+        (t.status === '했음' ? ' st-done' : '');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'todo-btn';
+      var text = document.createElement('span');
+      text.className = 'todo-text';
+      text.textContent = t.text;
+      var badge = document.createElement('span');
+      badge.className = 'status';
+      badge.textContent = t.status;
+      btn.appendChild(text);
+      btn.appendChild(badge);
+      btn.addEventListener('click', function () { changeStatus(t.id); });
+      li.appendChild(btn);
       todoList.appendChild(li);
     });
+
+    var remain = shown.filter(function (t) { return t.status !== '했음'; }).length;
+    todoRemain.textContent = '남은 일 ' + remain + '개';
     todoEmpty.hidden = shown.length > 0;
+    todoHint.hidden = shown.length === 0;
+  }
+
+  // 할 일을 누르면 상태 바꾸기
+  function changeStatus(id) {
+    var t = todos.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    var before = { status: t.status, doneDate: t.doneDate };
+    t.status = NEXT_STATUS[t.status] || '안 했음';
+    t.doneDate = (t.status === '했음') ? dateKey(new Date()) : null;
+    if (!saveList('todos', todos)) {
+      t.status = before.status;
+      t.doneDate = before.doneDate;
+    }
+    renderTodos();
   }
 
   // [저장] 누르면 할 일 하나 추가
