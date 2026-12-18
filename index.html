@@ -152,6 +152,81 @@
     font-weight: 700;
     margin: 0 0 16px;
   }
+  /* 날짜 고르기 버튼 */
+  .due-label {
+    font-size: 18px;
+    color: #222222;
+    margin: 16px 0 8px;
+  }
+  .due-btns {
+    display: flex;
+    gap: 10px;
+  }
+  .due-btn {
+    flex: 1;
+    min-height: 52px;
+    font-size: 20px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #1a4d8f;
+    background: #ffffff;
+    border: 2px solid #1a4d8f;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .due-btn[aria-pressed="true"] {
+    color: #ffffff;
+    background: #1a4d8f;
+    border-width: 3px;
+  }
+  .due-btn[aria-pressed="true"]::before { content: "✓ "; }
+  .due-btn:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  .save-msg {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1a5a2a;
+    margin: -16px 0 24px;
+  }
+  /* 밀린 일 (빨간색 + 글자) */
+  .st-late .todo-btn { border: 3px solid #b00020; background: #fdecee; }
+  .st-late .todo-text { color: #8a0018; font-weight: 600; }
+  .late-tag {
+    display: inline-block;
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    background: #b00020;
+    padding: 0 8px;
+    border-radius: 6px;
+    margin-right: 6px;
+  }
+  /* 이번 주 요약, 최근 7일 */
+  .sub-title {
+    font-size: 24px;
+    margin: 36px 0 12px;
+    padding-top: 20px;
+    border-top: 2px solid #cccccc;
+  }
+  .week-summary {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .done-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .done-list li {
+    font-size: 19px;
+    padding: 10px 0;
+    border-bottom: 1px solid #dddddd;
+  }
+  .done-day {
+    display: block;
+    font-size: 18px;
+    color: #444444;
+  }
   .tap-hint {
     font-size: 18px;
     color: #333333;
@@ -181,11 +256,25 @@
 
     <label class="input-label" for="todo-input">할 일을 말하거나 적어 주세요 (키보드의 마이크 버튼을 누르면 말로 넣을 수 있어요)</label>
     <input class="todo-input" id="todo-input" type="text" enterkeyhint="done" autocomplete="off">
+    <p class="due-label" id="due-label">언제까지 할까요?</p>
+    <div class="due-btns" role="group" aria-labelledby="due-label">
+      <button class="due-btn" type="button" data-due="오늘" aria-pressed="true">오늘</button>
+      <button class="due-btn" type="button" data-due="내일" aria-pressed="false">내일</button>
+      <button class="due-btn" type="button" data-due="이번 주" aria-pressed="false">이번 주</button>
+    </div>
     <button class="save-btn" id="todo-save" type="button">저장</button>
+    <p class="save-msg" id="save-msg" role="status" hidden></p>
 
     <p class="tap-hint" id="todo-hint">할 일을 누를 때마다 안 했음 → 하는 중 → 했음으로 바뀌어요</p>
     <ul class="todo-list" id="todo-list"></ul>
     <p class="empty" id="todo-empty">오늘 할 일이 없습니다</p>
+
+    <h3 class="sub-title">이번 주 요약</h3>
+    <p class="week-summary" id="week-summary">이번 주 0개 중 0개 완료</p>
+
+    <h3 class="sub-title">최근 7일 다 한 일</h3>
+    <ul class="done-list" id="done-list"></ul>
+    <p class="empty" id="done-empty">최근 7일 동안 다 한 일이 없습니다</p>
   </section>
 
   <section class="screen" id="screen-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
@@ -213,6 +302,21 @@
     var m = d.getMonth() + 1;
     var day = d.getDate();
     return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  // "2026-12-18" 글자를 다시 날짜로 (현지 시간)
+  function parseKey(key) {
+    var p = String(key).split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function addDays(d, n) {
+    var r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    r.setDate(r.getDate() + n);
+    return r;
+  }
+  // 그 주 월요일
+  function mondayOf(d) {
+    return addDays(d, -((d.getDay() + 6) % 7));
   }
 
   // 휴대폰 안 저장소에서 읽기 (오류가 나면 빈 목록으로 시작)
@@ -256,10 +360,12 @@
   // 오늘 목록 그리기
   // - 마감 날짜가 오늘이거나 지났고 아직 '했음'이 아닌 일
   // - 오늘 '했음'으로 바꾼 일 (아래쪽에 회색 줄긋기)
+  //   ('이번 주' 일은 그 주 월요일부터 매일 보임)
   function renderTodos() {
     var todayKey = dateKey(new Date());
     var shown = todos.filter(function (t) {
       if (t.status === '했음') return t.doneDate === todayKey;
+      if (t.dueType === '이번 주') return dateKey(mondayOf(parseKey(t.dueDate))) <= todayKey;
       return t.dueDate <= todayKey;
     });
     shown.sort(function (a, b) { return orderOf(a, todayKey) - orderOf(b, todayKey); });
@@ -267,7 +373,9 @@
     todoList.innerHTML = '';
     shown.forEach(function (t) {
       var li = document.createElement('li');
+      var late = t.status !== '했음' && t.dueDate < todayKey;
       li.className = 'todo-item' +
+        (late ? ' st-late' : '') +
         (t.status === '하는 중' ? ' st-doing' : '') +
         (t.status === '했음' ? ' st-done' : '');
       var btn = document.createElement('button');
@@ -275,7 +383,13 @@
       btn.className = 'todo-btn';
       var text = document.createElement('span');
       text.className = 'todo-text';
-      text.textContent = t.text;
+      if (late) {
+        var tag = document.createElement('span');
+        tag.className = 'late-tag';
+        tag.textContent = '밀린 일';
+        text.appendChild(tag);
+      }
+      text.appendChild(document.createTextNode(t.text));
       var badge = document.createElement('span');
       badge.className = 'status';
       badge.textContent = t.status;
@@ -290,6 +404,43 @@
     todoRemain.textContent = '남은 일 ' + remain + '개';
     todoEmpty.hidden = shown.length > 0;
     todoHint.hidden = shown.length === 0;
+
+    renderWeekSummary(todayKey);
+    renderRecentDone(todayKey);
+  }
+
+  // 이번 주 요약: 이번 주(월~일)에 넣은 일 중 '했음'인 수
+  function renderWeekSummary(todayKey) {
+    var mon = mondayOf(parseKey(todayKey));
+    var startKey = dateKey(mon);
+    var endKey = dateKey(addDays(mon, 6));
+    var thisWeek = todos.filter(function (t) {
+      return t.createdDate >= startKey && t.createdDate <= endKey;
+    });
+    var done = thisWeek.filter(function (t) { return t.status === '했음'; }).length;
+    document.getElementById('week-summary').textContent =
+      '이번 주 ' + thisWeek.length + '개 중 ' + done + '개 완료';
+  }
+
+  // 최근 7일 다 한 일: 오늘 포함 최근 7일 안에 '했음'이 된 일 (최근 것이 위)
+  function renderRecentDone(todayKey) {
+    var fromKey = dateKey(addDays(parseKey(todayKey), -6));
+    var list = todos.filter(function (t) {
+      return t.status === '했음' && t.doneDate && t.doneDate >= fromKey && t.doneDate <= todayKey;
+    });
+    list.sort(function (a, b) { return a.doneDate < b.doneDate ? 1 : a.doneDate > b.doneDate ? -1 : 0; });
+    var ul = document.getElementById('done-list');
+    ul.innerHTML = '';
+    list.forEach(function (t) {
+      var li = document.createElement('li');
+      var day = document.createElement('span');
+      day.className = 'done-day';
+      day.textContent = koreanDate(parseKey(t.doneDate)) + ' 완료';
+      li.appendChild(day);
+      li.appendChild(document.createTextNode(t.text));
+      ul.appendChild(li);
+    });
+    document.getElementById('done-empty').hidden = list.length > 0;
   }
 
   // 할 일을 누르면 상태 바꾸기
@@ -306,22 +457,53 @@
     renderTodos();
   }
 
+  // 날짜 고르기 버튼 (처음엔 '오늘')
+  var dueType = '오늘';
+  var dueBtns = document.querySelectorAll('.due-btn');
+  function selectDue(type) {
+    dueType = type;
+    for (var i = 0; i < dueBtns.length; i++) {
+      dueBtns[i].setAttribute('aria-pressed', dueBtns[i].getAttribute('data-due') === type ? 'true' : 'false');
+    }
+  }
+  for (var i = 0; i < dueBtns.length; i++) {
+    dueBtns[i].addEventListener('click', function () { selectDue(this.getAttribute('data-due')); });
+  }
+
+  // 고른 날짜에 맞는 실제 마감 날짜
+  function dueDateFor(type, today) {
+    if (type === '내일') return dateKey(addDays(today, 1));
+    if (type === '이번 주') return dateKey(addDays(mondayOf(today), 6)); // 그 주 일요일
+    return dateKey(today);
+  }
+
+  var saveMsg = document.getElementById('save-msg');
+
   // [저장] 누르면 할 일 하나 추가
   function addTodo() {
     var text = todoInput.value.trim();
     if (!text) return;
-    var todayKey = dateKey(new Date());
+    var now = new Date();
+    var todayKey = dateKey(now);
+    var type = dueType || '오늘';
     todos.push({
       id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
       text: text,
       createdDate: todayKey,
-      dueType: '오늘',
-      dueDate: todayKey,
+      dueType: type,
+      dueDate: dueDateFor(type, now),
       status: '안 했음',
       doneDate: null
     });
     if (saveList('todos', todos)) {
       todoInput.value = '';
+      if (type === '내일') {
+        saveMsg.textContent = '내일 할 일로 저장했어요. 내일 목록에 나와요.';
+        saveMsg.hidden = false;
+      } else {
+        saveMsg.hidden = true;
+      }
+      selectDue('오늘');
       renderTodos();
     } else {
       todos.pop();
